@@ -3,7 +3,7 @@ services:
     name: twiggy-genie
     runtime: docker
     plan: free
-    healthCheckPath: /api/options
+    healthCheckPath: /
     autoDeployTrigger: "off"
     envVars:
       - key: DB_URL
