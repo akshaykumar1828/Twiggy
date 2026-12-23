@@ -15,7 +15,7 @@ import org.springframework.context.annotation.*;
 class McpEndpoint {
     @Bean
     ServletRegistrationBean<HttpServletStatelessServerTransport> endpoint(
-            @Value("${PUBLIC_ORIGIN:http://localhost:8080}") String origin) {
+            @Value("${PUBLIC_ORIGIN:${RENDER_EXTERNAL_URL:http://localhost:8080}}") String origin) {
         var validator=DefaultServerTransportSecurityValidator.builder().allowedOrigin(origin).build();
         var servlet=HttpServletStatelessServerTransport.builder().messageEndpoint("/mcp")
                 .contextExtractor(req -> McpTransportContext.create(Map.of("user",req.getAttribute("user"))))

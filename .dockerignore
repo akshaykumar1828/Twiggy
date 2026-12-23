@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!backend/
+!backend/pom.xml
+!backend/src/
+!backend/src/**
+backend/src/main/resources/catalogue
+!frontend/
+!frontend/src/
+!frontend/src/**
+!frontend/*.json
+!frontend/index.html
+!frontend/vite.config.ts
+!scripts/
+!scripts/dataset.py
