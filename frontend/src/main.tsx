@@ -61,6 +61,9 @@ const stat = (dish: Dish) => (
 
 function Browse({ add }: { add: (id: string) => void }) {
   const [query, setQuery] = useState("");
+  const [eta, setEta] = useState("");
+  const [price, setPrice] = useState("");
+  const [rating, setRating] = useState("");
   const [venue, setVenue] = useState<Venue>();
   const [results, setResults] = useState<{
     restaurants: Venue[];
@@ -76,6 +79,9 @@ function Browse({ add }: { add: (id: string) => void }) {
         tool<{ restaurants: Venue[]; dishes: Dish[] }>(
           venue ? "get_menu" : "search_restaurants",
           {
+            ...(eta && { max_eta_minutes: Number(eta) }),
+            ...(price && { max_price: Number(price) }),
+            ...(rating && { min_rating: Number(rating) }),
             ...(venue && { restaurant_id: venue.id }),
             ...(query.trim() && { query: query.trim() }),
           },
@@ -92,7 +98,7 @@ function Browse({ add }: { add: (id: string) => void }) {
       active = false;
       clearTimeout(timeout);
     };
-  }, [query, venue]);
+  }, [query, venue, eta, price, rating]);
   return (
     <section className="panel">
       {venue && (
@@ -119,6 +125,44 @@ function Browse({ add }: { add: (id: string) => void }) {
           }
         />
       </label>
+      <div className="filters">
+        <select
+          aria-label="Maximum price"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+        >
+          <option value="">Any price</option>
+          {[150, 250, 300, 500].map((n) => (
+            <option key={n} value={n}>
+              Up to ₹{n}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Delivery time"
+          value={eta}
+          onChange={(e) => setEta(e.target.value)}
+        >
+          <option value="">Any ETA</option>
+          {[20, 30, 45, 60].map((n) => (
+            <option key={n} value={n}>
+              ≤ {n} min
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Restaurant rating"
+          value={rating}
+          onChange={(e) => setRating(e.target.value)}
+        >
+          <option value="">Any rating</option>
+          {[3.5, 4, 4.5].map((n) => (
+            <option key={n} value={n}>
+              ★ {n}+
+            </option>
+          ))}
+        </select>
+      </div>
       {error ? (
         <p role="alert">{error}</p>
       ) : !results ? (
@@ -184,6 +228,23 @@ function OrderCard({
           {order.items.map((x) => x.quantity + " × " + x.dish_name).join(", ")}{" "}
           · {money(order.total)}
         </small>
+        {order.status !== "CANCELLED" && (
+          <div className="progress-track" aria-label={label(order.status)}>
+            {[
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+            ].map((step, i, steps) => (
+              <span
+                key={step}
+                title={label(step)}
+                className={i <= steps.indexOf(order.status) ? "done" : ""}
+              />
+            ))}
+          </div>
+        )}
         <small>{new Date(order.placed_at).toLocaleString("en-IN")}</small>
         {["PLACED", "ACCEPTED"].includes(order.status) && (
           <button className="link mt-2" onClick={() => cancel(order.order_id)}>
@@ -196,7 +257,13 @@ function OrderCard({
   );
 }
 
-type Turn = { user?: string; answer?: string; tools?: string[]; kind?: string };
+type Turn = {
+  user?: string;
+  answer?: string;
+  tools?: string[];
+  kind?: string;
+  preview?: Cart;
+};
 
 function Workspace({
   profile,
@@ -266,6 +333,8 @@ function Workspace({
   function change(name: string, args: object) {
     act(async () => {
       await tool(name, args);
+      if (name !== "cancel_order")
+        setTurns((current) => current.map((t) => ({ ...t, kind: undefined })));
       await refresh();
       if (name === "add_to_cart" && innerWidth < 850) open(true);
     });
@@ -284,7 +353,9 @@ function Workspace({
           turn.tools = [...turn.tools, name];
           update({ ...turn });
         });
-        update({ ...turn, answer: reply.message, kind: reply.kind });
+        const preview =
+          reply.kind === "preview" ? (reply.data as Cart) : undefined;
+        update({ ...turn, answer: reply.message, kind: reply.kind, preview });
       } catch (e) {
         update({ ...turn, answer: fail(e) });
       }
@@ -321,7 +392,11 @@ function Workspace({
             <MapPin size={17} />
             {profile.city}
           </button>
-          <button className="mobilebag" onClick={() => open(true)}>
+          <button
+            aria-label="Open cart"
+            className="mobilebag"
+            onClick={() => open(true)}
+          >
             <ShoppingBag size={18} />
             {count}
           </button>
@@ -446,6 +521,26 @@ function Workspace({
                             {t.tools.map((s, k) => (
                               <small key={k}>{label(s)}</small>
                             ))}
+                          </div>
+                        )}
+                        {t.preview && (
+                          <div className="receipt">
+                            <b>{t.preview.items[0].dish.restaurant}</b>
+                            {t.preview.items.map(({ dish, quantity }) => (
+                              <div key={dish.id} className="line">
+                                <div>
+                                  <strong>
+                                    {quantity} × {dish.name}
+                                  </strong>
+                                  {stat(dish)}
+                                </div>
+                                <b>{money(quantity * dish.price)}</b>
+                              </div>
+                            ))}
+                            <small>
+                              Menu declarations only. Kitchen cross-contact is
+                              unknown.
+                            </small>
                           </div>
                         )}
                         <div className="bubble">{t.answer || "Checking…"}</div>
