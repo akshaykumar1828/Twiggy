@@ -21,7 +21,7 @@ done
 docker run --detach --name "$web" --network "$project" -p 127.0.0.1:8080:8080 \
   -e DB_URL="jdbc:postgresql://$pg:5432/postgres" -e DB_USER=postgres \
   -e DB_PASSWORD -e COOKIE_SECURE=false "$project" >/dev/null
-if ! curl -fsS --retry 18 --retry-delay 3 --retry-connrefused http://127.0.0.1:8080/api/options >/dev/null; then
+if ! curl -fsS --retry 18 --retry-delay 3 --retry-all-errors http://127.0.0.1:8080/api/options >/dev/null; then
   docker logs "$web"
   exit 1
 fi
