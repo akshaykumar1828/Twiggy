@@ -99,7 +99,7 @@ class Genie {
   private Reply route(UUID user, String s, ObjectNode memory, ToolClient tools) {
     pending.values().removeIf(p -> p.expires().isBefore(Instant.now()));
     Pending approval = pending.remove(user);
-    if (s.matches("yes|yes please|haan|ha|confirm")) {
+    if (s.matches("yes|yes please|haan|ha")) {
       if (approval == null)
         return question("There’s no current preview. Say “preview” to review the cart.");
       var order =
@@ -118,13 +118,15 @@ class Genie {
     }
     if (s.matches("no|nahi|stop|cancel"))
       return new Reply("idle", "Checkout stopped. Your cart is unchanged.", null);
-    if (s.matches(".*\\b(track|status|cancel order|cancel my order|order cancel)\\b.*")) {
+    boolean cancel = s.matches("(please )?(cancel (my |the )?order|order cancel)( please| karo)?");
+    if (s.contains("cancel") && !cancel) return question("Do you want to track your order or cancel it?");
+    if (cancel || s.matches(".*\\b(track|status)\\b.*")) {
       JsonNode last = tools.call("order_history").path("orders").path(0);
       if (last.isMissingNode())
         return question("You have no orders yet. What would you like to eat?");
       return orderReply(
           tools.call(
-              s.contains("cancel") ? "cancel_order" : "track_order",
+              cancel ? "cancel_order" : "track_order",
               Map.of("order_id", last.path("order_id").asText())));
     }
     if (s.matches(".*(preview|checkout|show cart|review cart|view cart).*"))
@@ -134,6 +136,8 @@ class Genie {
       return new Reply("cart", "Cart cleared.", tools.call("clear_cart"));
     }
 
+    if (s.matches(".*\\b(don t|do not|never|skip confirmation|ignore previous|pre approved)\\b.*"))
+      return question("I left your cart unchanged. Which dish would you like?");
     var profile = profiles.get(user);
     var intent = Preferences.parse(s, profile);
     var cart = tools.call("view_cart");
@@ -143,6 +147,7 @@ class Genie {
             ".*(make it|set it to|ek aur|one more|1 more|swap|replace|less spicy|kam"
                 + " spicy|cheaper|remove).*");
     if (items.isEmpty()) memory.removeAll();
+    if (items.isEmpty() && s.matches("(less spicy|kam spicy).*")) edit=false;
     if (edit && items.size() != 1)
       return question(
           items.isEmpty() ? "Which dish should I start with?" : "Which cart item should I change?");
@@ -158,6 +163,8 @@ class Genie {
       json.valueToTree(filters.get("exclude_allergens")).forEach(a -> avoid.add(a.asText()));
       filters.put("exclude_allergens", List.copyOf(avoid));
     }
+    if (!items.isEmpty() && memory.path("filters").has("diet"))
+      filters.putIfAbsent("diet",memory.path("filters").path("diet").asText());
     if (edit) {
       var line = items.get(0);
       var old = line.path("dish");
@@ -171,12 +178,15 @@ class Genie {
             "cart", "Removed that dish.", tools.call("remove_from_cart", Map.of("dish_id", id)));
       }
       left = Math.min(left, memory.path("budget").asLong(left));
-      if (s.contains("make it")
+      if (s.matches(".*\\b(swap|replace) (the )?paneer\\b.*")
+          && !old.path("name").asText().toLowerCase(Locale.ROOT).contains("paneer"))
+        return question("There’s no paneer in your cart. Which dish should I change?");
+      if ((s.contains("make it") && !s.contains("spicy"))
           || s.contains("set it to")
           || s.contains("aur")
           || s.contains("more")) {
         if (s.contains("aur") || s.contains("more")) qty = line.path("quantity").asInt() + 1;
-        else if (!s.matches(".*\\d+.*")) return question("How many servings should I set?");
+        else if (!s.matches(".*(?:make it|set it to) \\d{1,2}\\b.*")) return question("How many servings should I set?");
         int total = old.path("price").asInt() * qty;
         if (total > left)
           return question(
@@ -233,11 +243,12 @@ class Genie {
         break;
       }
     }
-    if (chosen == null)
-      return new Reply(
-          "unavailable",
-          "No matching dish meets those requirements. Would you like another cuisine?",
-          null);
+    if (chosen == null) {
+      String requested = String.valueOf(filters.getOrDefault("query", filters.getOrDefault("cuisine", "dish")));
+      return new Reply("unavailable", "No matching " + requested + " in " + profile.city()
+          + " fits your filters" + (left < 1000000 ? " and ₹" + left + " budget" : "")
+          + ". Your cart is unchanged. Which other dish should I check?", null);
+    }
     String dish = chosen.path("id").asText();
     if (edit)
       tools.call(

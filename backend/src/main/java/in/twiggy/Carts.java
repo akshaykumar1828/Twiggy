@@ -76,7 +76,8 @@ class Carts {
                             where i.cart_id=? and i.dish_id=?
                             """,user,next.restaurant_id(),next.id(),next.restaurant_id(),cart,id);
                     }
-                    require(!id.equals(next.id()),"Choose a different replacement.");
+                    require(!db.queryForObject("select exists(select 1 from cart_items where cart_id=? and dish_id=?)",
+                            Boolean.class,cart,next.id()),"That dish is already in the cart. Edit its quantity instead.");
                     yield db.update("update cart_items set dish_id=? where cart_id=? and dish_id=?",next.id(),cart,id);
                 }
                 default -> throw new Problem("Unknown cart operation.");

@@ -83,6 +83,10 @@ class Catalogue {
     Map<String,Object> search(Profiles.Profile p,Map<String,Object> args,boolean menu) {
         String venue=(String)args.getOrDefault("restaurant_id","");
         require(!args.containsKey("city") || p.city().equalsIgnoreCase(string(args,"city")),"Select your delivery city first.");
+        if (args.containsKey("exclude_allergens")) {
+            var supported=db.queryForList("select code from allergens",String.class);
+            require(supported.containsAll((List<?>)args.get("exclude_allergens")),"Unknown allergen. Check the supported list.");
+        }
         List<Dish> all=read(p,venue,"");
         if (menu && all.isEmpty()) throw new Problem(404,"Restaurant unavailable in this city.");
         var dishes=all.stream().filter(d -> (menu || d.is_open()) && d.safe(p) && d.matches(args))
