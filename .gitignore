@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.idea/
+*.iml
+**/target/
+**/node_modules/
+**/dist/
+**/__pycache__/
+*.log
+backend/src/main/resources/catalogue/
