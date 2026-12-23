@@ -1,5 +1,9 @@
 # Twiggy Genie
 
+[Open Twiggy Genie](https://twiggy-genie-zp81.onrender.com) · [Architecture and demo](ARCHITECTURE.md) · [Evaluation report](docs/evaluation/v1.json)
+
+**Remote MCP** — `https://twiggy-genie-zp81.onrender.com/mcp` (Streamable HTTP, bearer token). Set `BASE=https://twiggy-genie-zp81.onrender.com` in the [Inspector example](#try-mcp) to use the deployed application. The first request after inactivity may need a cold start.
+
 A deterministic food-ordering app for six Indian cities. Browse menus or use English and selected Hinglish phrases to build a cart. Genie calls the same authenticated MCP endpoint as external clients. No model, model API or paid subscription is required.
 
 **Simulation only.** Orders do not trigger payments or real deliveries. Use test addresses. Allergen checks use the supplied labels and cannot establish kitchen cross-contact safety.
@@ -19,10 +23,10 @@ Open [localhost:8080](http://localhost:8080). Register with a test address and c
 
 ## Try MCP
 
-Use the following Bash commands on the machine running the API. For a remote deployment, change `BASE` to its HTTPS origin. Every request to the evaluation route creates a separate synthetic user with a two-hour opaque bearer token. This intentionally public route is for hackathon evaluation.
+Use the Bash commands below against the live service. For a local test, set `BASE=http://localhost:8080`. Every request to the evaluation route creates a separate synthetic user with a two-hour opaque bearer token. This intentionally public route is for hackathon evaluation.
 
 ```sh
-BASE=http://localhost:8080
+BASE=https://twiggy-genie-zp81.onrender.com
 TOKEN=$(curl -fsS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
   --data '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
